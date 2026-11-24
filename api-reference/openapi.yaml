@@ -793,6 +793,8 @@ paths:
                     type: string
                   kyc_status:
                     type: string
+                    enum: [unapproved, neutral, approved, rejected, light_approved]
+                    description: The admin user's stored KYC status after submission. `light_approved` applies to users only.
         "400":
           description: |
             Codes: `company-ubo-admin-not-found`, `ubo-kyc-submit-failed` (retryable),
@@ -890,7 +892,12 @@ paths:
       operationId: getCompanyKybStatus
       tags: [Companies]
       summary: Get KYB status
-      description: Get the company's KYB verification status and any outstanding requirements.
+      description: |
+        Get the company's KYB verification status and any outstanding requirements.
+        `kyb_status` is the company's stored verification status. It is one of
+        `unapproved`, `neutral`, `approved`, or `rejected`. It does not change
+        when you submit KYB, so use `requirements` to see whether the company is
+        ready for review. Poll this endpoint or listen for `company.kyc_status_update`.
       parameters:
         - $ref: "#/components/parameters/CompanyIdPath"
       responses:
@@ -2236,8 +2243,8 @@ webhooks:
                       type: string
                     kyc_verification_status:
                       type: string
-                      enum: [pending, approved, rejected, unapproved, neutral]
-                      description: "`neutral` means the case is in manual review."
+                      enum: [unapproved, neutral, approved, rejected, light_approved]
+                      description: "`neutral` means the case is in manual review. `light_approved` applies to users only."
       responses:
         "200":
           description: Return 200 to acknowledge receipt.
@@ -2264,7 +2271,8 @@ webhooks:
                       type: string
                     kyc_verification_status:
                       type: string
-                      enum: [pending, approved, rejected, unapproved, neutral]
+                      enum: [unapproved, neutral, approved, rejected]
+                      description: "`neutral` means the case is in manual review. The same values are returned as `kyb_status` by the company KYB endpoints."
       responses:
         "200":
           description: Return 200 to acknowledge receipt.
@@ -2991,6 +2999,7 @@ components:
           type: string
         status:
           type: string
+          description: The company's KYB status at creation, `unapproved`. See `CompanyKybResponse.kyb_status` for the values.
         created_at:
           type: string
         updated_at:
@@ -3106,6 +3115,11 @@ components:
           type: string
         kyb_status:
           type: string
+          enum: [unapproved, neutral, approved, rejected]
+          description: |
+            The company's stored verification status. `unapproved` means not yet
+            approved, including before and after you submit KYB. `neutral` means
+            manual review. This value is the same as in `company.kyc_status_update`.
         requirements:
           type: object
           properties:
@@ -3325,10 +3339,11 @@ components:
             workers. Other values mean the recipient still needs something.
         kyc_verification_status:
           type: string
-          enum: [unapproved, pending, approved, rejected, neutral]
+          enum: [unapproved, neutral, approved, rejected, light_approved]
           description: |
             Identity verification status: KYC for a worker, KYB for a vendor.
-            Use it to decide whether to collect documents.
+            Use it to decide whether to collect documents. `neutral` means the
+            case is in manual review. `light_approved` applies to workers only.
         country:
           type: string
         external_id:

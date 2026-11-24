@@ -46,11 +46,15 @@ receive its webhooks and can act on it with your API key.
 | [`POST /api/companies/{company_id}/ubo/kyc`](/api-reference/companies/submit-ubo-kyc) | `onboarding.write` | Yes | Submit the owner's identity details for verification. |
 | [`POST /api/companies/{company_id}/documents`](/api-reference/companies/upload-company-documents) | `onboarding.write` | Yes | Upload the company's KYB documents. |
 | [`POST /api/companies/{company_id}/kyb`](/api-reference/companies/submit-company-kyb) | `onboarding.write` | Yes | Submit the company for verification. |
-| [`GET /api/companies/{company_id}/kyb`](/api-reference/companies/get-kyb-status) | `onboarding.read` | n/a | Read the KYB status: `draft`, `pending_kyb`, `submitted`, `pending_review`, `approved`, or `rejected`. |
+| [`GET /api/companies/{company_id}/kyb`](/api-reference/companies/get-kyb-status) | `onboarding.read` | n/a | Read the KYB status: `unapproved`, `neutral`, `approved`, or `rejected`. |
 | [`GET /api/company`](/api-reference/companies/get-company-details) | `onboarding.read` | n/a | Read the company profile. |
 
 Wait for `approved` before you create payrolls. You also receive a
 `company.kyc_status_update` webhook when the status changes.
+
+The status stays `unapproved` from creation until review finishes, including
+after you submit KYB. Keep track of your own submit call, and use `requirements`
+from `GET /api/companies/{company_id}/kyb` to see what is still missing.
 
 ## 2. Create and verify recipients
 
@@ -132,8 +136,8 @@ After the documents and tax ID are uploaded, call
 `POST /api/company/{company_id}/recipients/{recipient_id}/kyc` with an
 `Idempotency-Key` header and no body. Bitwage sends `user.kyc_status_update`
 when the status changes. You can also read `kyc_verification_status` from
-`GET /api/company/recipients`. It is `pending`, `approved`, `rejected`,
-`unapproved`, or `neutral` (manual review).
+`GET /api/company/recipients`. It is `unapproved`, `neutral` (manual review),
+`approved`, `rejected`, or `light_approved`.
 
 Starting verification can fail with `kyc-documents-missing`,
 `kyc-tax-id-missing`, `kyc-already-submitted`, or `kyc-provider-submit-failed`.

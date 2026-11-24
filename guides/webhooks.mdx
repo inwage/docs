@@ -212,10 +212,9 @@ distributions you created for them.
 }
 ```
 
-`kyc_verification_status` is one of `pending`, `approved`, `rejected`,
-`unapproved`, or `neutral` (the case is in manual review).
-`GET /api/companies/{company_id}/kyb` reports the same state as `draft`,
-`pending_kyb`, `submitted`, `pending_review`, `approved`, or `rejected`.
+`kyc_verification_status` is one of `unapproved`, `neutral` (the case is in
+manual review), `approved`, or `rejected`. `GET /api/companies/{company_id}/kyb`
+returns the same values in `kyb_status`.
 
 ### Claims
 
