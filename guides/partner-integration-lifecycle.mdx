@@ -137,7 +137,7 @@ After the documents and tax ID are uploaded, call
 `Idempotency-Key` header and no body. Bitwage sends `user.kyc_status_update`
 when the status changes. You can also read `kyc_verification_status` from
 `GET /api/company/recipients`. It is `unapproved`, `neutral` (manual review),
-`approved`, `rejected`, or `light_approved`.
+`approved`, or `rejected`.
 
 Starting verification can fail with `kyc-documents-missing`,
 `kyc-tax-id-missing`, `kyc-already-submitted`, or `kyc-provider-submit-failed`.

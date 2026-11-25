@@ -793,8 +793,8 @@ paths:
                     type: string
                   kyc_status:
                     type: string
-                    enum: [unapproved, neutral, approved, rejected, light_approved]
-                    description: The admin user's stored KYC status after submission. `light_approved` applies to users only.
+                    enum: [unapproved, neutral, approved, rejected]
+                    description: The admin user's stored KYC status after submission.
         "400":
           description: |
             Codes: `company-ubo-admin-not-found`, `ubo-kyc-submit-failed` (retryable),
@@ -2243,8 +2243,8 @@ webhooks:
                       type: string
                     kyc_verification_status:
                       type: string
-                      enum: [unapproved, neutral, approved, rejected, light_approved]
-                      description: "`neutral` means the case is in manual review. `light_approved` applies to users only."
+                      enum: [unapproved, neutral, approved, rejected]
+                      description: "`neutral` means the case is in manual review."
       responses:
         "200":
           description: Return 200 to acknowledge receipt.
@@ -3339,11 +3339,11 @@ components:
             workers. Other values mean the recipient still needs something.
         kyc_verification_status:
           type: string
-          enum: [unapproved, neutral, approved, rejected, light_approved]
+          enum: [unapproved, neutral, approved, rejected]
           description: |
             Identity verification status: KYC for a worker, KYB for a vendor.
             Use it to decide whether to collect documents. `neutral` means the
-            case is in manual review. `light_approved` applies to workers only.
+            case is in manual review.
         country:
           type: string
         external_id:
