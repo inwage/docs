@@ -176,7 +176,7 @@ company onboarding. A failure returns `422` and no `code`.
 | `vendor.tax_id` | Letters and digits only. | `String does not match expected pattern.` |
 | `vendor.tax_id` | At most 20 characters. | `Longer than maximum length 20.` |
 | `vendor.tax_country` | A country Bitwage accepts for businesses, as a 2-letter or 3-letter ISO 3166-1 code. | `Tax Country is invalid.` |
-| `vendor.tax_state` | Required when `tax_country` is `US`. | `Tax State is required for US Tax Country` |
+| `vendor.tax_state` | Required when `tax_country` is the US (`US` or `USA`). | `Tax State is required for US Tax Country` |
 | `vendor.tax_state` | A US state code without the prefix, for example `FL`. | `Invalid Tax State` |
 | `vendor.tax_state` | Must be empty for any other `tax_country`. | `Tax State should not be set for non US Tax Country.` |
 | `vendor.tax_id` | For `US`, at least 9 digits. For `AR`, exactly 11 digits. | `Invalid Tax ID` |
@@ -185,8 +185,8 @@ company onboarding. A failure returns `422` and no `code`.
 | `vendor.zip` | The postal code format of `country`. | `Invalid Postal Code.` |
 
 The first two rules are field-level errors, so they appear under
-`schema.vendor.tax_id`. The other rules run only after every field-level check
-passes. They are schema-level errors, reported under `schema.vendor._schema`,
+`schema.vendor.tax_id`. The other rules run only after every field in `vendor` passes its own
+checks. They are schema-level errors, reported under `schema.vendor._schema`,
 and only the first one failing is returned:
 
 ```json
@@ -252,17 +252,18 @@ messages generically.
 
 ### Vendor payment quotes
 
-`POST /api/vendor/payroll/quotes` checks each vendor payment. Every vendor
-payment needs a `distribution_id`, whether the vendor is internal or external.
+`POST /api/vendor/payroll/quotes` checks each vendor payment. Sending no
+`Idempotency-Key` or reusing one with a different body returns the
+[idempotency errors](#idempotency-errors).
 
 | Code | Status | Meaning |
 |---|---|---|
 | `vendor-relationship-not-found` | `400` | The vendor isn't linked to your company. |
 | `feature-not-enabled` | `400` | The vendor feature for this vendor type isn't enabled for your company. |
-| `distribution-id-required` | `400` | A vendor payment has no `distribution_id`. |
 | `internal-vendor-not-payable` | `400` | An internal vendor hasn't completed KYC. |
 | `vendor-ofac-rejected` | `400` | The vendor is blocked after an OFAC match. |
 | `vendor-distribution-not-payable` | `400` | The distribution can't receive vendor payments. Use a TripleA, USD bank, USDb, or Ethereum USDC destination. |
+| `vendor-payment-below-minimum` | `400` | The payment is below the minimum vendor payment amount. |
 
 ### Vendor payroll
 

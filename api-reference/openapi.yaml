@@ -1195,8 +1195,9 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           description: |
-            The request failed validation. Vendor tax and address errors are under
-            `schema.vendor._schema`. See
+            The request failed validation. Field errors are under `schema`. For a
+            vendor, tax ID format errors are under `schema.vendor.tax_id` and the
+            tax and address rules are under `schema.vendor._schema`. See
             [Vendor details validation](/guides/errors#vendor-details-validation).
           content:
             application/json:
@@ -1797,8 +1798,6 @@ paths:
       summary: Create vendor payroll quotes
       description: |
         Create FX quotes for a vendor payroll funded from a company wallet.
-        Every vendor payment needs a `distribution_id`, for internal and
-        external vendors alike.
         This endpoint supports API key authentication only.
       security:
         - api_key: []
@@ -1820,8 +1819,9 @@ paths:
         "400":
           description: |
             Codes: `vendor-relationship-not-found`, `feature-not-enabled`,
-            `distribution-id-required`, `internal-vendor-not-payable`,
-            `vendor-ofac-rejected`, `vendor-distribution-not-payable`. See
+            `internal-vendor-not-payable`, `vendor-ofac-rejected`,
+            `vendor-distribution-not-payable`, `vendor-payment-below-minimum`,
+            `idempotency-key-required`, `idempotency-key-reused-with-different-payload`. See
             [Vendor payment quotes](/guides/errors#vendor-payment-quotes).
           content:
             application/json:
@@ -3305,7 +3305,7 @@ components:
           type: string
           description: |
             US state code without the country prefix, for example `FL`. Required
-            when `tax_country` is `US`. Must be empty or omitted for any other
+            when `tax_country` is the US (`US` or `USA`). Must be empty or omitted for any other
             country.
         tax_id:
           type: string
