@@ -1821,6 +1821,8 @@ paths:
             Codes: `vendor-relationship-not-found`, `feature-not-enabled`,
             `internal-vendor-not-payable`, `vendor-ofac-rejected`,
             `vendor-distribution-not-payable`, `vendor-payment-below-minimum`,
+            `vendor-currency-mismatch` (`receiving_currency` is not the currency of
+            the selected `distribution_id`; nothing is stored),
             `idempotency-key-required`, `idempotency-key-reused-with-different-payload`. See
             [Vendor payment quotes](/guides/errors#vendor-payment-quotes).
           content:

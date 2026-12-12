@@ -264,6 +264,7 @@ messages generically.
 | `vendor-ofac-rejected` | `400` | The vendor is blocked after an OFAC match. |
 | `vendor-distribution-not-payable` | `400` | The distribution can't receive vendor payments. Use a TripleA, USD bank, USDb, or Ethereum USDC destination. |
 | `vendor-payment-below-minimum` | `400` | The payment is below the minimum vendor payment amount. |
+| `vendor-currency-mismatch` | `400` | `receiving_currency` is not the currency of the destination you selected with `distribution_id`. A destination with no currency for its type is rejected the same way. `data.vendor_id` and `data.distribution_id` identify the payment. Nothing is stored. Send the destination's own currency. |
 
 ### Vendor payroll
 
