@@ -141,6 +141,7 @@ it with the same key and it runs again.
 | `POST /api/companies/{company_id}/documents` | `user_update_advanced_data_failed` | `400` | The document upload could not be saved. |
 | `POST /api/companies/{company_id}/documents` | `document-request-not-found`, `document-request-company-mismatch`, `document-request-already-answered` | `400` | The referenced document request is missing, belongs to another company, or is already answered. |
 | `POST /api/companies/{company_id}/kyb` | `company-kyb-requirements-missing` | `400` | Something is still outstanding. `data.requirements.outstanding` lists what: `business_profile`, `ubo_admin`, `ubo_beneficial_owner`, `ubo_kyc`, `ubo_documents`. |
+| `POST /api/companies/{company_id}/kyb` | `vendor-ofac-rejected` | `400` | The company is a vendor blocked after an OFAC match. It can't submit a KYB. Contact support. |
 | `POST /api/companies/{company_id}/kyb` | `kyb-provider-submit-failed` | `400` | The provider call failed. `data.retryable` is `true`. |
 | All of the above | `partner-company-not-found` | `403` | You don't own `company_id`. |
 
@@ -163,6 +164,42 @@ it with the same key and it runs again.
 | `POST .../recipients/{recipient_id}/kyc` | `kyc-already-submitted` | `409` | Verification was already started for this worker. Read `kyc_verification_status` instead. |
 | `POST .../recipients/{recipient_id}/kyc` | `kyc-provider-submit-failed` | `400` | The identity provider call failed. `data.retryable` is `true` when you can retry; if it is `false`, verification was partly started, so read `kyc_verification_status` and contact support if it stays `unapproved`. |
 | Recipient document and KYC routes | `partner-company-not-found` | `403` | You don't own `company_id`. |
+
+### Vendor details validation
+
+`POST /api/company/{company_id}/recipients/create` with `recipient_type`
+`vendor` checks the vendor's tax and address with the same rules as the
+company onboarding. A failure returns `422` and no `code`.
+
+| Field | Rule | Message |
+|---|---|---|
+| `vendor.tax_id` | Letters and digits only. | `String does not match expected pattern.` |
+| `vendor.tax_id` | At most 20 characters. | `Longer than maximum length 20.` |
+| `vendor.tax_country` | A country Bitwage accepts for businesses, as a 2-letter or 3-letter ISO 3166-1 code. | `Tax Country is invalid.` |
+| `vendor.tax_state` | Required when `tax_country` is `US`. | `Tax State is required for US Tax Country` |
+| `vendor.tax_state` | A US state code without the prefix, for example `FL`. | `Invalid Tax State` |
+| `vendor.tax_state` | Must be empty for any other `tax_country`. | `Tax State should not be set for non US Tax Country.` |
+| `vendor.tax_id` | For `US`, at least 9 digits. For `AR`, exactly 11 digits. | `Invalid Tax ID` |
+| `vendor.country` | A country Bitwage accepts for businesses. | `Country is invalid.` |
+| `vendor.state` | A subdivision code of `country` without the country prefix, for example `FL`. | `Invalid State` |
+| `vendor.zip` | The postal code format of `country`. | `Invalid Postal Code.` |
+
+The first two rules are field-level errors, so they appear under
+`schema.vendor.tax_id`. The other rules run only after every field-level check
+passes. They are schema-level errors, reported under `schema.vendor._schema`,
+and only the first one failing is returned:
+
+```json
+{
+  "request_id": "5f1d1c2e-4f0a-4b53-9d0e-6d0f6f8f2a11",
+  "message": "Invalid Tax ID",
+  "schema": {
+    "vendor": {
+      "_schema": ["Invalid Tax ID"]
+    }
+  }
+}
+```
 
 ### Distributions
 
@@ -212,6 +249,20 @@ messages generically.
 | `GET /api/company/{company_id}/payrolls` | none | `422` | `per_page` is above 100, or a parameter is invalid. |
 | Both | `partner-company-not-found` | `403` | You don't own `company_id`. |
 | Both | `partner-permission-denied` | `403` | Needs the `payroll.read` or `payroll.write` permission group. |
+
+### Vendor payment quotes
+
+`POST /api/vendor/payroll/quotes` checks each vendor payment. Every vendor
+payment needs a `distribution_id`, whether the vendor is internal or external.
+
+| Code | Status | Meaning |
+|---|---|---|
+| `vendor-relationship-not-found` | `400` | The vendor isn't linked to your company. |
+| `feature-not-enabled` | `400` | The vendor feature for this vendor type isn't enabled for your company. |
+| `distribution-id-required` | `400` | A vendor payment has no `distribution_id`. |
+| `internal-vendor-not-payable` | `400` | An internal vendor hasn't completed KYC. |
+| `vendor-ofac-rejected` | `400` | The vendor is blocked after an OFAC match. |
+| `vendor-distribution-not-payable` | `400` | The distribution can't receive vendor payments. Use a TripleA, USD bank, USDb, or Ethereum USDC destination. |
 
 ### Vendor companies
 

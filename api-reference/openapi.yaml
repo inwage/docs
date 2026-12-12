@@ -878,7 +878,8 @@ paths:
         "400":
           description: |
             Codes: `company-kyb-requirements-missing` (`data.requirements.outstanding`
-            lists what is missing), `kyb-provider-submit-failed` (retryable),
+            lists what is missing), `vendor-ofac-rejected` (the company is a vendor
+            blocked after an OFAC match), `kyb-provider-submit-failed` (retryable),
             `idempotency-key-required`, `idempotency-key-reused-with-different-payload`.
           content:
             application/json:
@@ -1193,7 +1194,14 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
         "422":
-          $ref: "#/components/responses/ValidationFailed"
+          description: |
+            The request failed validation. Vendor tax and address errors are under
+            `schema.vendor._schema`. See
+            [Vendor details validation](/guides/errors#vendor-details-validation).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ValidationErrorBody"
 
   /api/company/{company_id}/recipients/{recipient_id}/distribution/fields:
     get:
@@ -1789,6 +1797,8 @@ paths:
       summary: Create vendor payroll quotes
       description: |
         Create FX quotes for a vendor payroll funded from a company wallet.
+        Every vendor payment needs a `distribution_id`, for internal and
+        external vendors alike.
         This endpoint supports API key authentication only.
       security:
         - api_key: []
@@ -1807,6 +1817,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VendorPayrollQuotesResponse"
+        "400":
+          description: |
+            Codes: `vendor-relationship-not-found`, `feature-not-enabled`,
+            `distribution-id-required`, `internal-vendor-not-payable`,
+            `vendor-ofac-rejected`, `vendor-distribution-not-payable`. See
+            [Vendor payment quotes](/guides/errors#vendor-payment-quotes).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /api/vendor/payroll/documents:
     post:
@@ -3272,10 +3292,22 @@ components:
           type: string
         tax_country:
           type: string
+          description: |
+            2-letter or 3-letter ISO 3166-1 country code of the vendor's tax
+            residence. It must be a country Bitwage accepts for businesses.
         tax_state:
           type: string
+          description: |
+            US state code without the country prefix, for example `FL`. Required
+            when `tax_country` is `US`. Must be empty or omitted for any other
+            country.
         tax_id:
           type: string
+          maxLength: 20
+          pattern: "^[a-zA-Z0-9]+$"
+          description: |
+            Letters and digits only, up to 20 characters. For `US` it must be at
+            least 9 digits. For `AR` it must be exactly 11 digits.
         regulatory_aml:
           type: string
         website_url:
@@ -3292,10 +3324,21 @@ components:
           type: string
         state:
           type: string
+          description: |
+            Subdivision code of `country` without the country prefix (the part
+            after the dash in ISO 3166-2), for example `FL` or `CA`.
         zip:
           type: string
+          description: Postal code in the format of `country`.
         country:
           type: string
+          description: |
+            2-letter or 3-letter ISO 3166-1 country code of the vendor's address.
+            It must be a country Bitwage accepts for businesses.
+      description: |
+        Bitwage validates the tax and address fields with the same rules as the
+        company onboarding. See
+        [Vendor details validation](/guides/errors#vendor-details-validation).
 
     RecipientCreateResponse:
       type: object
