@@ -1885,8 +1885,14 @@ paths:
                 $ref: "#/components/schemas/VendorPayrollCreateResponse"
         "400":
           description: |
-            Codes: `vendor-ofac-rejected` and `external-vendor-payroll-forbidden`
-            when `company_id` is a vendor company; see
+            Codes: `missing-ids`, `feature-not-enabled`, `missing-vendor-quote`,
+            `quote-vendor-mismatch`, `vendor-invoice-upload-required`,
+            `idempotency-key-required`, `idempotency-key-reused-with-different-payload`.
+            `vendor-ofac-rejected` is returned when a vendor you are paying is
+            blocked after an OFAC match, or when `company_id` is a blocked vendor
+            company. `external-vendor-payroll-forbidden` is returned when
+            `company_id` is a vendor company. See
+            [Vendor payroll](/guides/errors#vendor-payroll) and
             [Vendor companies](/guides/errors#vendor-companies).
           content:
             application/json:
