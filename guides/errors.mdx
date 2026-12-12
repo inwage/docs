@@ -213,6 +213,27 @@ messages generically.
 | Both | `partner-company-not-found` | `403` | You don't own `company_id`. |
 | Both | `partner-permission-denied` | `403` | Needs the `payroll.read` or `payroll.write` permission group. |
 
+### Vendor companies
+
+A vendor you created with `POST /api/company/{company_id}/recipients/create` is
+a company that other payers can also pay. This kind of vendor can receive
+payments and withdraw its own balance. It can't pay workers or vendors of its
+own, and it is blocked from moving funds out if it fails sanctions screening.
+When you call these endpoints for such a vendor, `company_id` is the vendor's
+company ID. Other companies are not affected.
+
+The sanctions check runs first, then the payroll check. Both run before any
+money moves. A rejected call stores no [idempotency](/guides/idempotency) record, so you can retry it
+with the same key once the cause is gone.
+
+| Endpoint | Code | Status | Meaning |
+|---|---|---|---|
+| `POST /api/company/payroll/create`, `POST /api/company/workers/pay`, `POST /api/vendor/payroll`, `POST /api/wallets/crypto-withdraw`, `POST /api/wallets/travel-rule/{record_id}/submit` | `vendor-ofac-rejected` | `400` | The vendor company is blocked after an OFAC match. It can't send funds out. Contact support. |
+| `POST /api/company/payroll/create`, `POST /api/company/workers/pay`, `POST /api/vendor/payroll` | `external-vendor-payroll-forbidden` | `400` | The company is a vendor, so it can't create payrolls. Create the payroll from the paying company. |
+
+The Travel Rule check applies only to outbound withdrawals. Submitting
+information for an incoming deposit is not checked.
+
 ## Retrying safely
 
 1. **Check `data.retryable`.** `false` means the same request will fail the same

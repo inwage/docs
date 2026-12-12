@@ -1583,8 +1583,11 @@ paths:
         "400":
           description: |
             Codes: `idempotency-key-required` (API key auth),
-            `idempotency-key-reused-with-different-payload`. Payroll validation failures
-            are `422`. See the [Errors guide](/guides/errors#payroll).
+            `idempotency-key-reused-with-different-payload`, `vendor-ofac-rejected`,
+            `external-vendor-payroll-forbidden`. The last two apply when `company_id`
+            is a vendor company; see
+            [Vendor companies](/guides/errors#vendor-companies). Payroll validation
+            failures are `422`. See the [Errors guide](/guides/errors#payroll).
           content:
             application/json:
               schema:
@@ -1860,6 +1863,15 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VendorPayrollCreateResponse"
+        "400":
+          description: |
+            Codes: `vendor-ofac-rejected` and `external-vendor-payroll-forbidden`
+            when `company_id` is a vendor company; see
+            [Vendor companies](/guides/errors#vendor-companies).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   # ──────────────────────────────────────────────
   # Merchant
