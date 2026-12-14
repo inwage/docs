@@ -141,6 +141,7 @@ it with the same key and it runs again.
 | `POST /api/companies/{company_id}/documents` | `user_update_advanced_data_failed` | `400` | The document upload could not be saved. |
 | `POST /api/companies/{company_id}/documents` | `document-request-not-found`, `document-request-company-mismatch`, `document-request-already-answered` | `400` | The referenced document request is missing, belongs to another company, or is already answered. |
 | `POST /api/companies/{company_id}/kyb` | `company-kyb-requirements-missing` | `400` | Something is still outstanding. `data.requirements.outstanding` lists what: `business_profile`, `ubo_admin`, `ubo_beneficial_owner`, `ubo_kyc`, `ubo_documents`. |
+| `POST /api/companies/{company_id}/kyb` | `vendor-ofac-rejected` | `400` | The company is a vendor blocked after an OFAC match. It can't submit a KYB. Contact support. |
 | `POST /api/companies/{company_id}/kyb` | `kyb-provider-submit-failed` | `400` | The provider call failed. `data.retryable` is `true`. |
 | All of the above | `partner-company-not-found` | `403` | You don't own `company_id`. |
 
@@ -163,6 +164,42 @@ it with the same key and it runs again.
 | `POST .../recipients/{recipient_id}/kyc` | `kyc-already-submitted` | `409` | Verification was already started for this worker. Read `kyc_verification_status` instead. |
 | `POST .../recipients/{recipient_id}/kyc` | `kyc-provider-submit-failed` | `400` | The identity provider call failed. `data.retryable` is `true` when you can retry; if it is `false`, verification was partly started, so read `kyc_verification_status` and contact support if it stays `unapproved`. |
 | Recipient document and KYC routes | `partner-company-not-found` | `403` | You don't own `company_id`. |
+
+### Vendor details validation
+
+`POST /api/company/{company_id}/recipients/create` with `recipient_type`
+`vendor` checks the vendor's tax and address with the same rules as the
+company onboarding. A failure returns `422` and no `code`.
+
+| Field | Rule | Message |
+|---|---|---|
+| `vendor.tax_id` | Letters and digits only. | `String does not match expected pattern.` |
+| `vendor.tax_id` | At most 20 characters. | `Longer than maximum length 20.` |
+| `vendor.tax_country` | A country Bitwage accepts for businesses, as a 2-letter or 3-letter ISO 3166-1 code. | `Tax Country is invalid.` |
+| `vendor.tax_state` | Required when `tax_country` is the US (`US` or `USA`). | `Tax State is required for US Tax Country` |
+| `vendor.tax_state` | A US state code without the prefix, for example `FL`. | `Invalid Tax State` |
+| `vendor.tax_state` | Must be empty for any other `tax_country`. | `Tax State should not be set for non US Tax Country.` |
+| `vendor.tax_id` | For `US`, at least 9 digits. For `AR`, exactly 11 digits. | `Invalid Tax ID` |
+| `vendor.country` | A country Bitwage accepts for businesses. | `Country is invalid.` |
+| `vendor.state` | A subdivision code of `country` without the country prefix, for example `FL`. | `Invalid State` |
+| `vendor.zip` | The postal code format of `country`. | `Invalid Postal Code.` |
+
+The first two rules are field-level errors, so they appear under
+`schema.vendor.tax_id`. The other rules run only after every field in `vendor` passes its own
+checks. They are schema-level errors, reported under `schema.vendor._schema`,
+and only the first one failing is returned:
+
+```json
+{
+  "request_id": "5f1d1c2e-4f0a-4b53-9d0e-6d0f6f8f2a11",
+  "message": "Invalid Tax ID",
+  "schema": {
+    "vendor": {
+      "_schema": ["Invalid Tax ID"]
+    }
+  }
+}
+```
 
 ### Distributions
 
@@ -212,6 +249,67 @@ messages generically.
 | `GET /api/company/{company_id}/payrolls` | none | `422` | `per_page` is above 100, or a parameter is invalid. |
 | Both | `partner-company-not-found` | `403` | You don't own `company_id`. |
 | Both | `partner-permission-denied` | `403` | Needs the `payroll.read` or `payroll.write` permission group. |
+
+### Vendor payment quotes
+
+`POST /api/vendor/payroll/quotes` checks each vendor payment. Sending no
+`Idempotency-Key` or reusing one with a different body returns the
+[idempotency errors](#idempotency-errors).
+
+| Code | Status | Meaning |
+|---|---|---|
+| `vendor-relationship-not-found` | `400` | The vendor isn't linked to your company. |
+| `feature-not-enabled` | `400` | The vendor feature for this vendor type isn't enabled for your company. |
+| `internal-vendor-not-payable` | `400` | An internal vendor hasn't completed KYC. |
+| `vendor-ofac-rejected` | `400` | The vendor is blocked after an OFAC match. |
+| `vendor-distribution-not-payable` | `400` | The distribution can't receive vendor payments. Use a TripleA, USD bank, USDb, or Ethereum USDC destination. |
+| `vendor-payment-below-minimum` | `400` | The payment is below the minimum vendor payment amount. |
+| `vendor-currency-mismatch` | `400` | `receiving_currency` is not the currency of the destination you selected with `distribution_id`. A destination with no currency for its type is rejected the same way. `data.vendor_id` and `data.distribution_id` identify the payment. Nothing is stored. Send the destination's own currency. |
+
+### Vendor payroll
+
+`POST /api/vendor/payroll` creates a payroll from quotes you created with
+`POST /api/vendor/payroll/quotes`. Besides the vendor company codes in the next
+section, it can return these codes. Sending no `Idempotency-Key` or reusing one
+with a different body returns the
+[idempotency errors](#idempotency-errors).
+
+| Code | Status | Meaning |
+|---|---|---|
+| `missing-ids` | `400` | A vendor or quote ID in the request wasn't found. |
+| `feature-not-enabled` | `400` | The vendor feature for a vendor's type isn't enabled for your company. |
+| `vendor-ofac-rejected` | `400` | A vendor you are paying is blocked after an OFAC match. |
+| `missing-vendor-quote` | `400` | A vendor payment has no matching quote. |
+| `quote-vendor-mismatch` | `400` | A quote belongs to a different vendor than the payment. |
+| `vendor-invoice-upload-required` | `400` | The payment needs an `invoice_upload_id`. See `POST /api/vendor/payroll/documents`. |
+
+### Vendor companies
+
+A vendor you created with `POST /api/company/{company_id}/recipients/create` is
+a company that other payers can also pay. This kind of vendor can receive
+payments and withdraw its own balance. It can't pay workers or vendors of its
+own, and it is blocked from moving funds out if it fails sanctions screening.
+When you call these endpoints for such a vendor, `company_id` is the vendor's
+company ID. Other companies are not affected.
+
+The sanctions check runs first, then the payroll check. Both run before any
+money moves. A rejected call stores no [idempotency](/guides/idempotency) record, so you can retry it
+with the same key once the cause is gone.
+
+| Endpoint | Code | Status | Meaning |
+|---|---|---|---|
+| `POST /api/company/payroll/create`, `POST /api/company/workers/pay`, `POST /api/vendor/payroll`, `POST /api/wallets/crypto-withdraw`, `POST /api/wallets/travel-rule/{record_id}/submit` | `vendor-ofac-rejected` | `400` | The vendor company is blocked after an OFAC match. It can't send funds out. Contact support. |
+| `POST /api/vendor/payroll` | `vendor-ofac-rejected` | `400` | Also returned when one of the vendors you are paying is blocked after an OFAC match. Remove that payment. |
+| `POST /api/company/payroll/create`, `POST /api/company/workers/pay`, `POST /api/vendor/payroll` | `external-vendor-payroll-forbidden` | `400` | The company is a vendor, so it can't create payrolls. Create the payroll from the paying company. |
+
+The Travel Rule check applies only to outbound withdrawals. Submitting
+information for an incoming deposit is not checked.
+
+A vendor company can become a regular company by completing the company KYB
+with `POST /api/companies/{company_id}/kyb`. When its `kyb_status` becomes
+`approved`, it stops being a vendor company and the checks in this section no
+longer apply to it. Payers stay linked to it. A vendor blocked after an OFAC
+match can't submit a KYB.
 
 ## Retrying safely
 
