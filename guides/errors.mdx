@@ -305,6 +305,12 @@ with the same key once the cause is gone.
 The Travel Rule check applies only to outbound withdrawals. Submitting
 information for an incoming deposit is not checked.
 
+A vendor company can become a regular company by completing the company KYB
+with `POST /api/companies/{company_id}/kyb`. When its `kyb_status` becomes
+`approved`, it stops being a vendor company and the checks in this section no
+longer apply to it. Payers stay linked to it. A vendor blocked after an OFAC
+match can't submit a KYB.
+
 ## Retrying safely
 
 1. **Check `data.retryable`.** `false` means the same request will fail the same
