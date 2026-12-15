@@ -173,6 +173,7 @@ it with the same key and it runs again.
 | `DELETE .../distribution` | `delete_distribution_error` | `400` | The distribution can't be deleted. |
 | `DELETE .../distribution` | none | `422` | `Allocation must be 0 before deleting`. Set allocation to `0` with `PATCH .../distribution/allocations` first. |
 | `PATCH .../distribution/allocations` | none | `422` | `Total allocation must equal 100`, or `Duplicate distribution IDs are not allowed`. |
+| `POST .../distribution` (CRC) | `crc-iban-required` | `422` | `account_number` must be the full 22-character Costa Rica IBAN, for example `CR61010056892289927823`. A 20-digit SINPE number or 17-digit Cuenta Cliente is rejected. Spaces and dashes are removed before the check. |
 | Vendor recipients (create, delete, or change allocations) | `payer-cannot-manage-vendor-allocations` | `403` | Only the vendor can manage its receiving accounts. A payer can't. |
 
 ### Payroll
